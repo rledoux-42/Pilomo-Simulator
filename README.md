@@ -7,7 +7,26 @@ les interrupteurs de choc et l'arène.
 La documentation complète (commandes de l'arène, fonctions Arduino simulées, tests) est dans
 [LISEZMOI.md](LISEZMOI.md).
 
-## Installer sur un nouvel ordinateur (Windows)
+## Télécharger la version prête à l'emploi (Windows) — recommandé
+
+Va dans **[Releases](../../releases/latest)**, télécharge `Pilomo-Simulateur-vX.Y.Z.zip`,
+décompresse-le (clic droit → *Extraire tout*) puis double-clique sur **`pilomo-sim.exe`**.
+Rien d'autre à installer : le zip contient un compilateur C++ portable
+([llvm-mingw](https://github.com/mstorsjo/llvm-mingw)) qui compile tes `.ino`.
+
+- Au premier lancement, Windows peut afficher « Windows a protégé votre ordinateur » :
+  *Informations complémentaires* → *Exécuter quand même* (le programme n'est pas signé).
+- Si **Smart App Control** est actif (Windows 11), il peut bloquer le compilateur ou ton programme
+  compilé (erreur 4551). Voir plus bas.
+- Ouvre tes programmes avec le bouton **Ouvrir…** ; les exemples sont dans le dossier `sketch`.
+
+Les releases sont fabriquées automatiquement par GitHub Actions
+([`.github/workflows/release.yml`](.github/workflows/release.yml)) à chaque tag `v*` :
+les tests tournent sur Windows avec le compilateur fourni avant la publication.
+
+## Installer depuis le code source (Windows)
+
+Utile si tu veux modifier le simulateur lui-même.
 
 **Le plus simple** : télécharge uniquement [`installer.bat`](installer.bat)
 (bouton *Download raw file*) et double-clique dessus. Il s'occupe de tout :

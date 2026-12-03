@@ -1,0 +1,95 @@
+# Fabrique la release Windows "tout compris" du simulateur :
+#   pilomo-sim.exe + compilateur C++ portable (llvm-mingw) + programmes d'exemple.
+# Se lance en poussant un tag v* (ex. v0.1.0) ou a la main depuis l'onglet Actions.
+name: Release Windows
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  LLVM_MINGW: "20260519"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Telecharger le compilateur C++ portable (llvm-mingw)
+        run: |
+          $nom = "llvm-mingw-$env:LLVM_MINGW-ucrt-x86_64"
+          curl.exe -sSfL -o llvm.zip "https://github.com/mstorsjo/llvm-mingw/releases/download/$env:LLVM_MINGW/$nom.zip"
+          Expand-Archive llvm.zip -DestinationPath llvm
+          Move-Item "llvm/$nom" compilateur
+          # On ne garde que ce qui sert a compiler pour Windows 64 bits
+          foreach ($d in "i686-w64-mingw32","armv7-w64-mingw32","aarch64-w64-mingw32","arm64ec-w64-mingw32","python","share") {
+            if (Test-Path "compilateur/$d") { Remove-Item -Recurse -Force "compilateur/$d" }
+          }
+          Get-ChildItem compilateur/bin | Where-Object {
+            $_.Name -match '^(i686|armv7|aarch64|arm64ec)-' -or
+            $_.Name -match '^(lldb|clangd|clang-tidy|clang-format|clang-scan-deps|clang-query|clang-apply|clang-include|clang-check|clang-repl|clang-refactor|clang-doc|clang-move|clang-change|clang-reorder|clang-pseudo|clang-installapifile|find-all-symbols|modularize|pp-trace|run-clang|lldb-|llvm-(cov|profdata|symbolizer|mca|dwarfdump|readobj|objdump|pdbutil|rc|cvtres|ml|ml64|lib|dlltool|cxxfilt|addr2line|size|strings|readelf))'
+          } | Remove-Item -Force
+          "Taille du compilateur : {0:N0} Mo" -f ((Get-ChildItem compilateur -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
+
+      - name: Tests (avec le compilateur fourni)
+        env:
+          PILOMO_COMPILATEUR: ${{ github.workspace }}\compilateur\bin\x86_64-w64-mingw32-clang++.exe
+          PILOMO_EXIGER_COMPILATEUR: "1"
+        run: cargo test --release
+
+      - name: Compiler le simulateur
+        run: cargo build --release --features sans-console
+
+      - name: Assembler le dossier
+        run: |
+          $v = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { "dev" }
+          $dossier = "Pilomo-Simulateur-$v"
+          New-Item -ItemType Directory $dossier | Out-Null
+          Copy-Item target/release/pilomo-sim.exe $dossier/
+          Copy-Item -Recurse compilateur $dossier/
+          Copy-Item -Recurse sketch $dossier/
+          Copy-Item LISEZMOI.md, README.md $dossier/
+          "DOSSIER=$dossier" | Out-File -Append $env:GITHUB_ENV
+
+      - name: Essai du dossier final (comme sur le PC d'un etudiant)
+        run: |
+          Push-Location $env:DOSSIER
+          $p = Start-Process -FilePath .\pilomo-sim.exe -ArgumentList "--test","3","sketch\sketch.ino" -Wait -PassThru -NoNewWindow -RedirectStandardOutput ..\essai.txt -RedirectStandardError ..\essai_err.txt
+          Pop-Location
+          Get-Content essai.txt, essai_err.txt
+          if ($p.ExitCode -ne 0 -or -not (Select-String -Quiet "passage 2" essai.txt)) { throw "le simulateur n'a pas fait tourner le programme" }
+
+      - name: Zipper
+        run: |
+          Remove-Item -Force "$env:DOSSIER/pilomo_sim_reglages.json" -ErrorAction SilentlyContinue
+          Compress-Archive -Path $env:DOSSIER -DestinationPath "$env:DOSSIER.zip" -CompressionLevel Optimal
+          "{0:N0} Mo" -f ((Get-Item "$env:DOSSIER.zip").Length / 1MB)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.DOSSIER }}
+          path: ${{ env.DOSSIER }}.zip
+
+      - name: Publier la release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = @"
+          Simulateur Pilomo pret a l'emploi pour Windows 10/11 (64 bits) : rien a installer.
+
+          1. Telecharge **$env:DOSSIER.zip** ci-dessous et decompresse-le (clic droit > Extraire tout).
+          2. Double-clique sur **pilomo-sim.exe**.
+          3. Si Windows affiche « Windows a protege votre ordinateur » : *Informations complementaires* > *Executer quand meme* (le programme n'est pas signe).
+
+          Le dossier contient un compilateur C++ portable (llvm-mingw $env:LLVM_MINGW) : tes programmes .ino sont compiles sans Visual Studio.
+          "@
+          gh release create $env:GITHUB_REF_NAME "$env:DOSSIER.zip" --title "Simulateur Pilomo $env:GITHUB_REF_NAME" --notes $notes

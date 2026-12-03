@@ -90,6 +90,12 @@ pub fn compile(sketch: &Path, serial: u64) -> Result<PathBuf, String> {
     let mut tried = Vec::new();
     for (mut cmd, label) in compilers(&dir, &sketch_dir, &wrapper, &out) {
         cmd.current_dir(&dir);
+        #[cfg(windows)]
+        {
+            // pas de fenetre de console qui clignote a chaque compilation
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        }
         match cmd.output() {
             Ok(o) if o.status.success() && out.exists() => return Ok(out),
             Ok(o) => {
@@ -113,11 +119,21 @@ fn compilers(dir: &Path, sketch_dir: &Path, wrapper: &str, out: &Path) -> Vec<(C
     let mut v = Vec::new();
     let target = env!("PILOMO_TARGET");
     let gnu_args = |cmd: &mut Command| {
-        cmd.args(["-shared", "-fPIC", "-O1", "-w", "-fpermissive", "-I"]).arg(dir).arg("-I").arg(sketch_dir).args([wrapper, "runtime.cpp", "-o"]).arg(out);
+        cmd.args(["-shared", "-O1", "-w", "-fpermissive", "-I"]).arg(dir).arg("-I").arg(sketch_dir).args([wrapper, "runtime.cpp", "-o"]).arg(out);
         if cfg!(windows) {
+            // bibliotheque C++ incluse dans la DLL : elle ne depend de rien d'autre
             cmd.arg("-static");
+        } else {
+            cmd.arg("-fPIC");
         }
     };
+    // 1) compilateur fourni avec le simulateur (release Windows), toujours prioritaire
+    if let Some(c) = bundled_compiler() {
+        let mut cmd = Command::new(&c);
+        gnu_args(&mut cmd);
+        v.push((cmd, c.display().to_string()));
+    }
+    // 2) compilateur installe sur le PC (Visual Studio sous Windows)
     if let Ok(tool) = cc::Build::new().cpp(true).target(target).host(target).opt_level(1).debug(false).cargo_metadata(false).warnings(false).try_get_compiler() {
         let label = tool.path().display().to_string();
         let mut cmd = tool.to_command(); // chemin du compilateur + variables d'environnement (INCLUDE, LIB...)
@@ -130,12 +146,27 @@ fn compilers(dir: &Path, sketch_dir: &Path, wrapper: &str, out: &Path) -> Vec<(C
         }
         v.push((cmd, label));
     }
+    // 3) compilateurs du PATH (MSYS2, Linux...)
     for name in ["g++", "clang++"] {
         let mut cmd = Command::new(name);
         gnu_args(&mut cmd);
         v.push((cmd, name.to_string()));
     }
     v
+}
+
+/// Compilateur C++ portable livre avec la release Windows : dossier `compilateur` a cote de l'executable.
+/// La variable d'environnement PILOMO_COMPILATEUR permet d'en imposer un autre (utilisee par les tests).
+fn bundled_compiler() -> Option<PathBuf> {
+    if let Some(p) = std::env::var_os("PILOMO_COMPILATEUR") {
+        let p = PathBuf::from(p);
+        if p.exists() {
+            return Some(p);
+        }
+    }
+    let exe = std::env::current_exe().ok()?;
+    let bin = exe.parent()?.join("compilateur").join("bin");
+    ["x86_64-w64-mingw32-clang++.exe", "clang++.exe", "clang++"].iter().map(|n| bin.join(n)).find(|p| p.exists())
 }
 
 fn display_path(p: &Path) -> String {

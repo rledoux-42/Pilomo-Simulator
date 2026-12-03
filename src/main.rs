@@ -1,5 +1,8 @@
 //! Simulateur du robot Pilomo : fait tourner un programme Arduino sur le PC
 //! et simule moteurs, capteurs GP2 et deplacement du robot dans une arene.
+
+// Release Windows : pas de fenetre de console noire derriere le simulateur.
+#![cfg_attr(feature = "sans-console", windows_subsystem = "windows")]
 mod bridge;
 mod engine;
 mod sim;
@@ -129,7 +132,7 @@ mod tests {
         std::fs::write(&ino, PROG).unwrap();
         let lib = match sketch::compile(&ino, 9000) {
             Ok(l) => l,
-            Err(e) if e.contains("Aucun compilateur") => {
+            Err(e) if e.contains("Aucun compilateur") && std::env::var_os("PILOMO_EXIGER_COMPILATEUR").is_none() => {
                 eprintln!("test ignore : pas de compilateur C++ sur cette machine");
                 return;
             }
@@ -177,7 +180,7 @@ mod tests {
         std::fs::write(&ino, "void setup() {\n}\nvoid loop() {\n  inconnue();\n}\n").unwrap();
         match sketch::compile(&ino, 9001) {
             Ok(_) => panic!("ce programme ne doit pas compiler"),
-            Err(e) if e.contains("Aucun compilateur") => eprintln!("test ignore : pas de compilateur C++"),
+            Err(e) if e.contains("Aucun compilateur") && std::env::var_os("PILOMO_EXIGER_COMPILATEUR").is_none() => eprintln!("test ignore : pas de compilateur C++"),
             Err(e) => {
                 assert!(e.contains("faux.ino"), "{e}");
                 assert!(e.contains("inconnue"), "{e}");

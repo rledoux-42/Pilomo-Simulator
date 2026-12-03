@@ -5,11 +5,17 @@ moteurs 950D (RE-385 + réducteur), carte de puissance, deux capteurs GP2, chocs
 
 ## Lancer
 
-Double-clique sur `lancer.bat`, ou dans un terminal :
+**Version téléchargée (release)** : double-clique sur `pilomo-sim.exe`. Le dossier `compilateur`
+à côté sert à compiler tes programmes : ne le déplace pas et ne le supprime pas.
+
+**Depuis le code source** : double-clique sur `lancer.bat`, ou dans un terminal :
 
     cargo run --release
 
 La première compilation prend plusieurs minutes (téléchargement des bibliothèques), les suivantes quelques secondes.
+
+Ordre de recherche du compilateur C++ : variable `PILOMO_COMPILATEUR` (chemin d'un `clang++`),
+puis dossier `compilateur` à côté de l'exécutable, puis Visual Studio, puis `g++` / `clang++` du PATH.
 
 ## Tester ton programme
 
