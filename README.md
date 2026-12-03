@@ -9,16 +9,27 @@ La documentation complète (commandes de l'arène, fonctions Arduino simulées, 
 
 ## Installer sur un nouvel ordinateur (Windows)
 
-1. **Rust** : installer `rustup` depuis rust-lang.org (choix par défaut).
-2. **Compilateur C++** : « Build Tools pour Visual Studio », charge de travail
-   « Développement Desktop en C++ » (ou `g++` de MSYS2 dans le PATH).
-   Le simulateur s'en sert pour compiler ton `.ino` à chaque sauvegarde.
-3. **Récupérer le code** : `git clone https://github.com/rledoux-42/pilomo-simulator`
-   (ou bouton *Code → Download ZIP* sur GitHub).
-4. Double-clic sur **`lancer.bat`**. La première compilation prend plusieurs minutes.
+**Le plus simple** : télécharge uniquement [`installer.bat`](installer.bat)
+(bouton *Download raw file*) et double-clique dessus. Il s'occupe de tout :
+
+1. vérifie **Smart App Control** (qui bloquerait la compilation) et te prévient s'il est actif ;
+2. installe le **compilateur C++** de Microsoft (Build Tools pour Visual Studio), dont Rust a besoin ;
+3. installe **Rust** ;
+4. télécharge le simulateur dans `Documents\Pilomo-Simulator` ;
+5. le compile et crée un raccourci **« Simulateur Pilomo »** sur le Bureau.
+
+Il utilise `winget`, déjà présent sur Windows 10 et 11 à jour, et demandera une autorisation
+administrateur pour le compilateur C++. Compte de 5 à 30 minutes. On peut le relancer sans risque :
+ce qui est déjà installé est sauté. S'il est lancé depuis un dossier qui contient déjà le simulateur,
+il n'en télécharge pas de nouveau.
+
+**À la main** : installer Rust (rustup) et « Build Tools pour Visual Studio »
+(charge de travail « Développement Desktop en C++ »), récupérer le code
+(`git clone` ou *Code → Download ZIP*), puis lancer `lancer.bat`.
 
 **Smart App Control** : sous Windows 11, si cette protection est activée, Windows bloque les
-programmes compilés sur place (erreur 4551). Il faut alors la désactiver, ou utiliser WSL.
+programmes compilés sur place (erreur 4551). L'installateur le détecte, mais ne la désactive pas
+à ta place : c'est un réglage de sécurité de ton PC.
 
 ## Programmes fournis (`sketch/`)
 
