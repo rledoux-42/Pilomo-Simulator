@@ -20,9 +20,10 @@ Rien d'autre à installer : le zip contient un compilateur C++ portable
   compilé (erreur 4551). Voir plus bas.
 - Ouvre tes programmes avec le bouton **Ouvrir…** ; les exemples sont dans le dossier `sketch`.
 
-Les releases sont fabriquées automatiquement par GitHub Actions
-([`.github/workflows/release.yml`](.github/workflows/release.yml)) à chaque tag `v*` :
-les tests tournent sur Windows avec le compilateur fourni avant la publication.
+Les releases sont fabriquées par GitHub Actions
+([`.github/workflows/release.yml`](.github/workflows/release.yml)) : onglet **Actions** →
+*Release Windows* → **Run workflow**, en indiquant la version (ex. `v0.1.0`), ou en poussant un tag `v*`.
+Les tests tournent sur Windows avec le compilateur fourni avant la publication.
 
 ## Installer depuis le code source (Windows)
 

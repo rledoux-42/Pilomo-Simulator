@@ -1,18 +1,25 @@
 # Fabrique la release Windows "tout compris" du simulateur :
 #   pilomo-sim.exe + compilateur C++ portable (llvm-mingw) + programmes d'exemple.
-# Se lance en poussant un tag v* (ex. v0.1.0) ou a la main depuis l'onglet Actions.
+# Pour publier : onglet Actions > "Release Windows" > Run workflow, version = v0.1.0
+# (ou pousser un tag v*). Sans version, le zip est seulement fabrique et teste.
 name: Release Windows
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version a publier (ex. v0.1.0). Vide = essai sans publier."
+        required: false
+        default: ""
 
 permissions:
   contents: write
 
 env:
   LLVM_MINGW: "20260519"
+  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.version }}
 
 jobs:
   windows:
@@ -50,7 +57,7 @@ jobs:
 
       - name: Assembler le dossier
         run: |
-          $v = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { "dev" }
+          $v = if ($env:VERSION) { $env:VERSION } else { "essai" }
           $dossier = "Pilomo-Simulateur-$v"
           New-Item -ItemType Directory $dossier | Out-Null
           Copy-Item target/release/pilomo-sim.exe $dossier/
@@ -79,7 +86,7 @@ jobs:
           path: ${{ env.DOSSIER }}.zip
 
       - name: Publier la release
-        if: github.ref_type == 'tag'
+        if: env.VERSION != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -92,4 +99,9 @@ jobs:
 
           Le dossier contient un compilateur C++ portable (llvm-mingw $env:LLVM_MINGW) : tes programmes .ino sont compiles sans Visual Studio.
           "@
-          gh release create $env:GITHUB_REF_NAME "$env:DOSSIER.zip" --title "Simulateur Pilomo $env:GITHUB_REF_NAME" --notes $notes
+          gh release view $env:VERSION 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:VERSION "$env:DOSSIER.zip" --clobber
+          } else {
+            gh release create $env:VERSION "$env:DOSSIER.zip" --target $env:GITHUB_SHA --title "Simulateur Pilomo $env:VERSION" --notes $notes
+          }
