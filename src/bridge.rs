@@ -3,7 +3,7 @@
 //! (digitalRead, analogWrite, delay...) "coute" du temps simule, et le programme
 //! attend quand il est en avance sur la simulation.
 use std::collections::VecDeque;
-use std::os::raw::{c_char, c_int};
+use std::os::raw::{c_long, c_char, c_int};
 use std::sync::{Condvar, Mutex, MutexGuard, OnceLock};
 
 pub const NPINS: usize = 22;
@@ -31,6 +31,7 @@ pub struct SimApi {
     serial_read: extern "C" fn(c_int) -> c_int,
     lcd_cmd: extern "C" fn(c_int, c_int, c_int),
     servo_write: extern "C" fn(c_int, c_int),
+    serial_begin: extern "C" fn(c_int, c_long),
 }
 
 static API: SimApi = SimApi {
@@ -47,12 +48,17 @@ static API: SimApi = SimApi {
     serial_read: sim_serial_read,
     lcd_cmd: sim_lcd_cmd,
     servo_write: sim_servo_write,
+    serial_begin: sim_serial_begin,
 };
 
 #[derive(Default)]
 pub struct Chan {
     pub out: String,
     pub inp: VecDeque<u8>,
+    /// debit choisi par Serial.begin() (0 = pas encore appele : pas d'attente simulee)
+    pub baud: u32,
+    /// instant (temps reel du programme, us) ou le dernier octet aura fini de partir
+    pub tx_fin_us: f64,
 }
 
 pub struct Lcd {
@@ -313,6 +319,24 @@ extern "C" fn sim_serial_write(chan: c_int, buf: *const c_char, len: c_int) {
     }
     let bytes = unsafe { std::slice::from_raw_parts(buf as *const u8, len as usize) };
     let mut io = tick(10.0 * len as f64, None);
+    // Comme sur la Nano : un octet = 10 bits (depart + 8 + stop). Serial a un tampon d'envoi de
+    // 64 octets : print() ne bloque que lorsqu'il est plein. SoftwareSerial n'a pas de tampon.
+    let attente = {
+        let now = io.sketch_us;
+        let c = &mut io.chans[(chan == 1) as usize];
+        if c.baud == 0 {
+            0.0
+        } else {
+            let octet_us = 10.0e6 / c.baud as f64;
+            let fin = c.tx_fin_us.max(now) + len as f64 * octet_us;
+            c.tx_fin_us = fin;
+            let tampon = if chan == 1 { 0.0 } else { SERIAL_TX_BUFFER as f64 };
+            (fin - tampon * octet_us - now).max(0.0)
+        }
+    };
+    if attente > 0.0 {
+        io = { drop(io); tick(attente, None) };
+    }
     let c = &mut io.chans[(chan == 1) as usize];
     c.out.push_str(&String::from_utf8_lossy(bytes).replace('\r', ""));
     if c.out.len() > 20_000 {
@@ -322,6 +346,17 @@ extern "C" fn sim_serial_write(chan: c_int, buf: *const c_char, len: c_int) {
         }
         c.out.drain(..cut);
     }
+}
+
+/// Taille du tampon d'envoi de Serial sur une Nano (HardwareSerial)
+pub const SERIAL_TX_BUFFER: usize = 64;
+
+extern "C" fn sim_serial_begin(chan: c_int, baud: c_long) {
+    let mut io = tick(5.0, None);
+    let now = io.sketch_us;
+    let c = &mut io.chans[(chan == 1) as usize];
+    c.baud = baud.clamp(0, 2_000_000) as u32;
+    c.tx_fin_us = now;
 }
 
 extern "C" fn sim_serial_available(chan: c_int) -> c_int {

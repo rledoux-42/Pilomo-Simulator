@@ -52,6 +52,7 @@ struct SimApi {
   int (*serial_read)(int chan);
   void (*lcd_cmd)(int cmd, int a, int b);
   void (*servo_write)(int pin, int angle);
+  void (*serial_begin)(int chan, long baud);
 };
 }
 extern const SimApi *pilomo_api;
@@ -70,6 +71,7 @@ inline unsigned long sim_millis(void) { return pilomo_api ? (unsigned long)pilom
 inline unsigned long sim_micros(void) { return pilomo_api ? (unsigned long)pilomo_api->micros() : 0; }
 inline void sim_delay_us(double us) { if (pilomo_api) pilomo_api->delay_us(us); }
 inline void sim_serial_write(int chan, const char *buf, int len) { if (pilomo_api) pilomo_api->serial_write(chan, buf, len); }
+inline void sim_serial_begin(int chan, long baud) { if (pilomo_api) pilomo_api->serial_begin(chan, baud); }
 inline int sim_serial_available(int chan) { return pilomo_api ? pilomo_api->serial_available(chan) : 0; }
 inline int sim_serial_read(int chan) { return pilomo_api ? pilomo_api->serial_read(chan) : 0; }
 inline void sim_lcd_cmd(int cmd, int a, int b) { if (pilomo_api) pilomo_api->lcd_cmd(cmd, a, b); }
@@ -145,7 +147,7 @@ class SimSerialPort : public Print {
 public:
   using Print::write;
   explicit SimSerialPort(int c) : chan(c) {}
-  void begin(long) {}
+  void begin(long baud) { sim_serial_begin(chan, baud); }
   void end() {}
   void flush() {}
   void listen() {}

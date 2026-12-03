@@ -170,6 +170,17 @@ mod tests {
         let io = bridge::lock();
         assert!(io.chans[0].out.starts_with("depart\n1\n2\n"), "le compteur doit repartir de 1 : {:?}", io.chans[0].out);
         assert!(io.sim_us < 1.1e6);
+        drop(io);
+
+        // 4) a 9600 bauds, 100 caracteres par tour de loop() prennent ~104 ms : environ 10 tours/s
+        let bavard = dir.join("bavard.ino");
+        std::fs::write(&bavard, "void setup() { Serial.begin(9600); }\nvoid loop() {\n  for (int i = 0; i < 99; i++) Serial.print('x');\n  Serial.print('\\n');\n}\n").unwrap();
+        let lib = sketch::compile(&bavard, 9002).expect("bavard.ino doit compiler");
+        bridge::start_sketch(&lib).unwrap();
+        e.reset();
+        run(&mut e, 2.0, 0..0);
+        let io = bridge::lock();
+        assert!((18..=21).contains(&io.loops), "tours de loop() en 2 s a 9600 bauds = {}", io.loops);
     }
 
     #[test]

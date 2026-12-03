@@ -316,6 +316,14 @@ impl App {
             let r = p.wheel_diam_mm / 2000.0;
             let vmax = p.n0_rpm * std::f64::consts::TAU / 60.0 / p.ratio * r * p.vbat / 12.0;
             ui.label(format!("Vitesse à vide théorique : {vmax:.2} m/s"));
+            ui.label("Écart entre les moteurs (à MLI égale) :").on_hover_text(
+                "Deux moteurs « identiques » ne tournent jamais exactement à la même vitesse.\n\
+                 Ex. : moteur droit à 97 % → à MLI égale, le robot dérive vers la droite.",
+            );
+            ui.horizontal(|ui| {
+                ui.add(egui::DragValue::new(&mut p.motor_pct[0]).range(50.0..=150.0).speed(0.2).prefix("gauche : ").suffix(" %"));
+                ui.add(egui::DragValue::new(&mut p.motor_pct[1]).range(50.0..=150.0).speed(0.2).prefix("droit : ").suffix(" %"));
+            });
         });
         egui::CollapsingHeader::new("Moteur RE-385 (fiche technique)").show(ui, |ui| {
             ui.add(egui::DragValue::new(&mut p.n0_rpm).range(1000.0..=30000.0).prefix("vitesse à vide : ").suffix(" tr/min"));
@@ -330,6 +338,10 @@ impl App {
             });
             ui.horizontal(|ui| {
                 ui.selectable_value(&mut p.gp2, Gp2::A41, "GP2Y0A41 (4–30 cm)");
+            });
+            ui.horizontal(|ui| {
+                ui.selectable_value(&mut p.gp2, Gp2::A02, "GP2Y0A02 (20–150 cm)")
+                    .on_hover_text("Courbe d = 62,3 × V^-1,07 (cm), mesurée en TP");
             });
             ui.add(egui::Slider::new(&mut p.sensor_angle_deg, 0.0..=60.0).text("angle (°)"));
             ui.add(egui::Slider::new(&mut p.sensor_noise_mv, 0.0..=50.0).text("bruit (mV)"));

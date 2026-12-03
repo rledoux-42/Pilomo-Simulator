@@ -10,6 +10,8 @@ pub enum Gp2 {
     A21,
     /// GP2Y0A41 : 4 a 30 cm
     A41,
+    /// GP2Y0A02 : 20 a 150 cm (courbe d = 62,3 x V^-1,07 mesuree en TP)
+    A02,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Default, Serialize, Deserialize)]
@@ -122,6 +124,8 @@ pub struct Params {
     pub n0_rpm: f64,
     pub stall_a: f64,
     pub i0_a: f64,
+    /// vitesse relative de chaque moteur [gauche, droit] en % : deux moteurs « identiques » ne le sont jamais
+    pub motor_pct: [f64; 2],
     // --- capteurs ---
     pub gp2: Gp2,
     pub sensor_angle_deg: f64,
@@ -159,6 +163,7 @@ impl Default for Params {
             n0_rpm: 11646.0,
             stall_a: 4.62,
             i0_a: 0.18,
+            motor_pct: [100.0, 100.0],
             gp2: Gp2::A21,
             sensor_angle_deg: 20.0,
             sensor_noise_mv: 8.0,
@@ -268,7 +273,9 @@ impl World {
             self.duty[i] = d;
             let wm = self.v[i] / r * n;
             // Hacheur a un seul transistor + diode de roue libre : le courant ne peut pas s'inverser
-            let cur = ((d * p.vbat - k * wm) / res).max(0.0);
+            // un moteur a f % recoit l'equivalent de f % de la tension : vitesse et couple reduits d'autant
+            let f = p.motor_pct[i].clamp(50.0, 150.0) / 100.0;
+            let cur = ((d * p.vbat * f - k * wm) / res).max(0.0);
             self.current[i] = cur;
             fm[i] = k * cur * n * p.gear_eff / r;
         }
@@ -488,6 +495,7 @@ pub fn gp2_volts(model: Gp2, d_m: f64) -> f64 {
     let (k, e, peak_v, peak_cm) = match model {
         Gp2::A21 => (27.86, 1.0 / 1.15, 3.1, 6.0),
         Gp2::A41 => (12.08, 1.0 / 1.058, 3.0, 3.0),
+        Gp2::A02 => (62.311, 1.0 / 1.070, 2.9, 15.0),
     };
     if d < peak_cm {
         peak_v * d / peak_cm
@@ -917,5 +925,29 @@ mod tests {
         assert_eq!(p.obstacles[0], Obstacle { x: 0.9, y: 1.0, w: 0.2, h: 0.3, angle_deg: 0.0, forme: Forme::Rectangle });
         let back: Params = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
         assert_eq!(back.obstacles, p.obstacles);
+    }
+
+    #[test]
+    fn gp2_a02_suit_la_calibration_mesuree_en_tp() {
+        // en cours : distance (cm) = 62,311 x V^-1,070
+        for d_cm in [25.0, 40.0, 60.0, 100.0, 140.0] {
+            let v = gp2_volts(Gp2::A02, d_cm / 100.0);
+            let d_calib = 62.311 * v.powf(-1.070);
+            assert!((d_calib - d_cm).abs() < 0.5, "{d_cm} cm -> {v:.2} V -> {d_calib:.1} cm");
+        }
+        assert!(gp2_volts(Gp2::A02, 0.05) < gp2_volts(Gp2::A02, 0.15), "repli sous 15 cm");
+    }
+
+    #[test]
+    fn un_moteur_plus_lent_fait_deriver_le_robot() {
+        let mut p = Params { obstacles: vec![], arena_w: 8.0, arena_h: 4.0, start_pose: [1.0, 2.0, 0.0], ..Params::default() };
+        p.motor_pct = [100.0, 95.0];
+        let mut w = World::new(&p);
+        for _ in 0..2000 {
+            w.step(&p, [0.5, 0.5]);
+        }
+        let rapport = w.v[1] / w.v[0];
+        assert!((rapport - 0.95).abs() < 0.02, "vitesse droite / gauche = {rapport:.3}");
+        assert!(w.th < -0.05, "le robot doit tourner vers la droite (cap = {:.3} rad)", w.th);
     }
 }

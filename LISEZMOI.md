@@ -41,9 +41,11 @@ ou `g++` dans le PATH.
 | `analogWrite` | D6 = MLI moteur gauche, D5 = MLI moteur droit |
 | `TCCR0B`, `TCCR1B`, `TCCR2B` | le prédiviseur change la fréquence MLI **et** la vitesse de `delay()`/`millis()` (Timer0), comme sur la vraie carte |
 | `delay`, `millis`, `micros`, `delayMicroseconds` | en temps simulé |
-| `Serial` | affiché dans « Moniteur série » |
+| `Serial` | affiché dans « Moniteur série ». Le débit de `Serial.begin()` est respecté : à 9600 bauds un caractère prend ~1 ms, et `print()` bloque quand le tampon de 64 octets est plein. Beaucoup de `Serial.print` dans `loop()` la ralentissent donc autant que sur la vraie carte |
 | `SoftwareSerial` | module Bluetooth HC-05 : champ « Bluetooth HC-05 » |
 | `LiquidCrystal_I2C`, `Servo` | afficheur et angle montrés dans la fenêtre |
+
+Côté robot, deux réglages rapprochent la simulation de ta carte : **GP2Y0A02 (20–150 cm)** dans « Capteurs GP2 » (courbe d = 62,3 × V^-1,07 mesurée en TP) et **Écart entre les moteurs** (ex. moteur droit à 98 %) sous la batterie.
 
 Non simulé : `String`, les interruptions, l'EEPROM, les autres registres.
 
